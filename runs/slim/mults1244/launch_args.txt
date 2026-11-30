@@ -1,0 +1,1 @@
+slim_model/train_slim.py --config slim_model/configs/mults1244.yaml --run_name mults1244 --resume auto --time_budget_hours 22.5 --num_workers 4  # world_size=4
