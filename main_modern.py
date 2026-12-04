@@ -10,12 +10,12 @@ def main():
 
     ### User input ###
     # define run name, if run name already exists and is not 'pretrained', load_model_step must be provided
-    run_name = 'resnet_1block_test2'  # change to your run name
+    run_name = 'lower_train_run'  # change to your run name
 
     if run_name == 'pretrained':
         load_model_step = 200000  # pretrained model was trained for 200k steps
     else:
-        load_model_step = 200000  # train new model (or change this in case you want to load your own pretrained model)
+        load_model_step = None  # train new model (or change this in case you want to load your own pretrained model)
     
     # number of predictions to generate for each conditioning
     num_preds = 10
@@ -74,7 +74,7 @@ def main():
     model = Unet3D(
         dim = config['unet_dim'],
         dim_mults = (1, 2, 4, 8),
-        num_resnet_blocks = 1,
+        num_resnet_blocks = 2,
         channels = len(config['selected_channels']),
         attn_heads = config['unet_attn_heads'],
         attn_dim_head = config['unet_attn_dim_head'],
@@ -122,8 +122,8 @@ def main():
         train_batch_size = config['batch_size'],
         test_batch_size = config['batch_size'],
         train_lr = config['learning_rate'],
-        save_and_sample_every = 20000,
-        train_num_steps = 200000,
+        save_and_sample_every = 10000,
+        train_num_steps = 30000,
         ema_decay = 0.995,
         log = False,
         null_cond_prob = 0.1,
