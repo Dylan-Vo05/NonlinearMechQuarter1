@@ -1903,7 +1903,7 @@ class Trainer(object):
         padded_pred_videos = F.pad(gathered_all_videos, (2, 2, 2, 2))
         one_gif = rearrange(padded_pred_videos, '(i j) c f h w -> c f (i h) (j w)', i = num_samples)
 
-        save_dir = './' + str(self.results_folder) + '/' + mode + '/step_' + str(self.step) + '/'
+        save_dir = str(self.results_folder) + '/' + mode + '/step_' + str(self.step) + '/'
 
         for j, pred_channel in enumerate(self.selected_channels):
             video_path = save_dir + 'gifs/prediction_channel_' + str(pred_channel) + '.gif'
