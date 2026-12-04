@@ -15,7 +15,7 @@ def main():
     if run_name == 'pretrained':
         load_model_step = 200000  # pretrained model was trained for 200k steps
     else:
-        load_model_step = None  # train new model (or change this in case you want to load your own pretrained model)
+        load_model_step = 200000  # train new model (or change this in case you want to load your own pretrained model)
     
     # number of predictions to generate for each conditioning
     num_preds = 10
@@ -26,6 +26,8 @@ def main():
     # change to your '<your_wandb_username>' if you want to log to wandb
     wandb_username = None
     ###
+
+    print("STEP 1: Starting main_modern.py", flush=True)
 
     # initialize distributed training
     ddp_kwargs = DistributedDataParallelKwargs(
@@ -38,8 +40,10 @@ def main():
     )  # required to prevent timeout error when nonequal distribution of samplings to GPUs
     accelerator = Accelerator(mixed_precision='fp16', kwargs_handlers=[ddp_kwargs, ip_kwargs], log_with='wandb' if wandb_username is not None else None)
 
+    print("STEP 2: Accelerator initialized", flush=True)
+
     # store data in given directory
-    cur_dir = './'  # local path to repo
+    cur_dir = '$HOME/NonlinearMechQuarter1'  # local path to repo
     vast_dir = '/cosmos/vast/scratch/dyvo/'  # path to vast scratch directory
     run_dir = vast_dir + 'nonlinearmech_runs/' + run_name + '/'  # path to store results
 
@@ -65,10 +69,12 @@ def main():
             with open(run_dir + 'model/model.yaml', 'w') as file:
                 yaml.dump(config, file)
 
+    print("STEP 3: Configuration loaded", flush=True)
+
     model = Unet3D(
         dim = config['unet_dim'],
         dim_mults = (1, 2, 4, 8),
-        num_resnet_blocks = 1,
+        num_resenet_blocks = 2,
         channels = len(config['selected_channels']),
         attn_heads = config['unet_attn_heads'],
         attn_dim_head = config['unet_attn_dim_head'],
@@ -86,6 +92,9 @@ def main():
         padding_mode = config['padding_mode'],
     )
 
+    
+    print("STEP 4: U-Net initialized", flush=True)
+
     diffusion = GaussianDiffusion(
         model,
         image_size = 96,
@@ -97,8 +106,12 @@ def main():
         sampling_timesteps = config['sampling_timesteps'],
     )
 
+    print("STEP 5: Diffusion initialized", flush=True)
+
     data_dir = vast_dir + 'data/' + config['reference_frame'] + '/training/'
     data_dir_validation = vast_dir + 'data/' + config['reference_frame'] + '/validation/'
+
+    print("STEP 6: Initializing Trainer", flush=True)
 
     trainer = Trainer(
         diffusion,
@@ -121,8 +134,17 @@ def main():
         wandb_username = wandb_username
     )
 
+    print("STEP 7: Trainer initialized", flush=True)
+    print("STEP 8: Beginning checkpoint loading / training", flush=True)
+
     trainer.train(load_model_step=load_model_step, num_samples=4, num_preds=num_preds)
+
+    print("STEP 9: Trainer.train() completed", flush=True)
+    print("STEP 10: Beginning target predictions", flush=True)
+
     trainer.eval_target(target_labels_dir, guidance_scale=guidance_scale, num_preds=num_preds)
+
+    print("STEP 11: Target predictions completed", flush=True)
 
     trainer.accelerator.end_training()
 
