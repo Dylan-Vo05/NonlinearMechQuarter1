@@ -10,7 +10,7 @@ def main():
 
     ### User input ###
     # define run name, if run name already exists and is not 'pretrained', load_model_step must be provided
-    run_name = 'lower_train_run'  # change to your run name
+    run_name = 'resnet_1block_lower'  # change to your run name
 
     if run_name == 'pretrained':
         load_model_step = 200000  # pretrained model was trained for 200k steps
@@ -74,7 +74,7 @@ def main():
     model = Unet3D(
         dim = config['unet_dim'],
         dim_mults = (1, 2, 4, 8),
-        num_resnet_blocks = 2,
+        num_resnet_blocks = 1,
         channels = len(config['selected_channels']),
         attn_heads = config['unet_attn_heads'],
         attn_dim_head = config['unet_attn_dim_head'],
