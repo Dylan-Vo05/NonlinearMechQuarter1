@@ -27,23 +27,32 @@ Their implementation builds on Phil Wang's [video diffusion code](https://github
 
 ## Our Changes
 
-- **`main.py`:** set `run_name = 'smoke_test_2'` to train a new model instead of loading the pretrained one.
-- **`main.py`:** reduced training from 200,000 to 10,000 steps, and sampling from every 10,000 to every 1,000 steps, for a quick test run.
-- **`requirements.txt`:** created it to help download the Python packages the code needs.
-- **`runs/pretrained/`:** added the authors' pretrained checkpoint (200k steps, via Git LFS).
-
+- **`main.py`:** the authors' training script, set up for our cluster (`gloo` backend, short 1,000-step test runs). Change `run_name` for each run.
+- **`main_modern.py`:** our main training script on the Cosmos AMD GPUs (`nccl` backend, 30,000 training steps, sampling every 10,000 steps, 256 predictions per target). We used it for the full-size 30k run and the two 1-ResNet-block runs (`num_resnet_blocks = 1`).
+- **`slim_model/`:** trains and compares slimmer versions of the model (fewer channels and/or fewer levels). It imports this repo's model code and changes nothing outside its folder. See `slim_model/README.md`.
+- **`make_summary_figure.py`:** turns an evaluation run's output gifs into the report's summary figure (coloured stress field at 0% and 20% strain, plus the estimated stress-strain curve against the target) and prints the NRMSE per target.
+- **`smoke_test.py`, `*.slurm`:** quick environment check and the SLURM job scripts we used on Cosmos.
+- **`docker/`:** a ROCm Dockerfile for running the code in a container (`run_docker.slurm` runs it through Singularity).
+- **`requirements.txt`:** the Python packages the code needs.
+- **`runs/`:** model settings for each of our runs, the slim runs' training metrics and `runs/slim/ablation_results.csv`. Checkpoints are too large for GitHub and stay on Cosmos, except the authors' pretrained checkpoint (200k steps, via Git LFS).
+- **`logs/cluster/`:** SLURM output from our baseline runs.
 
 ## Repository Structure
 
 ```
 .
-├── main.py                       # Entry point: train and/or sample 
+├── main.py                       # Authors' entry point: train and/or sample
+├── main_modern.py                # Our training/sampling script for Cosmos
+├── make_summary_figure.py        # Report summary figure + NRMSE per target
+├── slim_model/                   # Slim model training and comparison
+├── docker/                       # ROCm container
 ├── model.yaml                    # Model and training hyperparameters
 ├── requirements.txt              # Python dependencies
 ├── src/                          # Data loading, normalization, utilities
 ├── denoising_diffusion_pytorch/  # 3D U-Net and Gaussian diffusion model
 ├── eval_abaqus.py, abaqus/       # FEM check of generated designs
 ├── gif_visualization.py          # Turns raw output GIFs into paper style figures
+├── logs/cluster/                 # SLURM logs from our baseline runs
 ├── data/
 │   ├── target_responses.csv      # Target stress–strain curves (one per row, 11 strain points)
 │   └── lagrangian/               # Training/validation data (download separately, see below)
@@ -68,20 +77,42 @@ Their implementation builds on Phil Wang's [video diffusion code](https://github
 
 3. **Get the data:** download `lagrangian.zip` from the [ETHZ Research Collection](https://doi.org/10.3929/ethz-b-000629716) and unzip it into your data folder, along with `data/target_responses.csv`.
 
-4. **Set your path:** in `main.py`, change `vast_dir = '/cosmos/vast/scratch/dyvo/'` to your own folder. Outputs go to `<vast_dir>/nonlinearmech_runs/<run_name>/`.
+4. **Set your path:** in `main.py` and `main_modern.py`, change `vast_dir = '/cosmos/vast/scratch/dyvo/'` to your own folder. Outputs go to `<vast_dir>/nonlinearmech_runs/<run_name>/`.
 
 ## Running
 
 ```bash
-accelerate config        # needed the first time, to setup GPUs
-accelerate launch main.py
+accelerate config        # needed the first time, to set up GPUs
 ```
 
-- **Default:** trains a new model for 10,000 steps (`run_name = 'smoke_test_2'`). Use a new `run_name` for each run, or the script exits without training.
+**Full-size model (our 30k-step runs):** set `run_name` in `main_modern.py` (and `load_model_step = None` to train from scratch), then
+
+```bash
+accelerate launch main_modern.py     # on Cosmos: sbatch run_modern.slurm
+```
+
 - **Pretrained model:** set `run_name = 'pretrained'` to generate designs from the authors' checkpoint.
+- **1-ResNet-block variant:** keep `num_resnet_blocks = 1` in `main_modern.py`; remove that line for the original model.
+- Use a new `run_name` for each run, or the script exits without training.
 
+**Slim models:** from the repo root on Cosmos,
 
+```bash
+sbatch slim_model/slurm/smoke.sbatch        # quick check on fake data
+bash slim_model/slurm/submit_ablation.sh     # trains and evaluates the slim variants
+python slim_model/compare_results.py --plot val_loss.png
+```
+
+Full details and path settings are in `slim_model/README.md`.
+
+**Report figures:** point it at the folder of prediction gifs a run made and its frame_range_data.csv,
+
+```bash
+python make_summary_figure.py <gif dir> <frame_range_data.csv> [out dir]
+```
+
+This writes the summary figure, one coloured deformation gif per target, and the NRMSE per target.
 
 ## AI Contribution Statement
 
-None of our work in this repository on in the checkpoint was written or coded the assistance of any AI tools. AI was solely used to help us understand how the code uses GPU and setting it up on Cosmos cluster. All changes to this repo was made on top of the original authors' work. 
+We used Claude (Anthropic) on this project. It wrote the code in `slim_model/` and `make_summary_figure.py`, which we reviewed, ran on the cluster and checked against our results. We also used AI to help us understand how the code uses the GPU and to set it up on the Cosmos cluster. The model, training and evaluation code are the original authors' work.
