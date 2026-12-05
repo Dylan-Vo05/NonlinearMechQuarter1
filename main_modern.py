@@ -10,7 +10,7 @@ def main():
 
     ### User input ###
     # define run name, if run name already exists and is not 'pretrained', load_model_step must be provided
-    run_name = 'lower_train_run'  # change to your run name
+    run_name = 'resnet_1block_lower'  # change to your run name
 
     if run_name == 'pretrained':
         load_model_step = 200000  # pretrained model was trained for 200k steps
